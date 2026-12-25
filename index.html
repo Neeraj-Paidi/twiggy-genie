@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twiggy Genie</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: #fff4e8;
+    margin: 0;
+}
+
+.container {
+    max-width: 750px;
+    margin: 30px auto;
+    background: white;
+    border-radius: 15px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px #0002;
+}
+
+header {
+    background: #fc8019;
+    color: white;
+    padding: 20px;
+    text-align: center;
+}
+
+#chatbox {
+    height: 450px;
+    overflow-y: auto;
+    padding: 20px;
+}
+
+.message {
+    padding: 12px;
+    margin: 10px 0;
+    border-radius: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.user {
+    background: #ffe0b2;
+    margin-left: 20%;
+}
+
+.bot {
+    background: #f1f1f1;
+    margin-right: 15%;
+}
+
+.input-area {
+    display: flex;
+    padding: 15px;
+    gap: 10px;
+}
+
+input {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid #ccc;
+    border-radius: 8px;
+}
+
+button {
+    background: #fc8019;
+    color: white;
+    border: none;
+    padding: 12px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.5;
+}
+body {
+    background: linear-gradient(135deg, #fff4e8, #ffe0c2);
+}
+
+.container {
+    border-radius: 24px;
+    box-shadow: 0 12px 40px #00000020;
+}
+
+header {
+    background: linear-gradient(135deg, #ff7a18, #e65100);
+    padding: 24px;
+}
+
+header h1 {
+    margin: 0;
+    font-size: 30px;
+}
+
+button {
+    background: #fc8019;
+    border-radius: 12px;
+    font-weight: bold;
+    transition: 0.2s;
+}
+
+button:hover:not(:disabled) {
+    background: #e66b00;
+}
+
+input {
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+input:focus {
+    outline: 2px solid #fc8019;
+}
+
+@media (max-width: 768px) {
+    .container {
+        margin: 10px;
+        border-radius: 16px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <header>
+        <h1>🍔 Twiggy Genie</h1>
+        <p>Your AI Food Ordering Assistant</p>
+    </header>
+
+    <div id="chatbox">
+        <div class="message bot">
+            Hello! I'm Twiggy Genie.
+            What would you like to eat today?
+        </div>
+    </div>
+<div style="display:flex; gap:8px; padding:10px; flex-wrap:wrap;">
+    <button onclick="quickAction('show my cart')">
+        🛒 View Cart
+    </button>
+
+    <button onclick="quickAction('place my order')">
+        Place Order
+    </button>
+
+    <button style="background:green;"
+        onclick="quickAction('confirm my order')">
+        Confirm Order
+    </button>
+</div>
+    <div class="input-area">
+        <input id="message"
+               placeholder="Type your message..."
+               onkeydown="if(event.key === 'Enter') sendMessage()">
+        <button id="send" onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+<script>
+    function quickAction(text) {
+    if (document.getElementById("send").disabled) return;
+    document.getElementById("message").value = text;
+    sendMessage();
+}
+function addMessage(text, type) {
+    const box = document.getElementById("chatbox");
+    const div = document.createElement("div");
+    div.className = "message " + type;
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+    return div;
+}
+
+async function sendMessage() {
+    const input = document.getElementById("message");
+    const button = document.getElementById("send");
+    const message = input.value.trim();
+
+    if (!message || button.disabled) return;
+
+    addMessage(message, "user");
+    input.value = "";
+    button.disabled = true;
+
+    const loading = addMessage("Thinking...", "bot");
+
+    try {
+        const response = await fetch(
+            "/chat?message=" + encodeURIComponent(message),
+            { method: "POST" }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Request failed");
+        }
+
+        if (data.reply) {
+    const dishes = data.reply.split("Dish Name:");
+
+if (dishes.length > 1) {
+    loading.textContent = dishes[0].trim();
+
+    dishes.slice(1).forEach(dish => {
+        const card = document.createElement("div");
+
+        card.style.cssText =
+            "background:white;padding:15px;margin:12px 0;border-radius:12px;border:1px solid #ddd;";
+
+        card.textContent = dish.trim();
+
+        const match = dish.match(/Dish ID:\s*(D\d+)/i);
+
+        if (match) {
+            const btn = document.createElement("button");
+            btn.textContent = "+ Add to Cart";
+            btn.style.cssText =
+                "display:block;margin-top:12px;background:#ff6600;color:white;padding:10px;border:0;border-radius:8px;";
+
+            btn.onclick = () => {
+                document.querySelector("input").value =
+                    "Add " + (message.match(/^add\s+(\d+)\s+/i)?.[1] || 1) + " " + match[1] + " to my cart";
+                sendMessage();
+            };
+
+            card.appendChild(btn);
+        }
+
+        loading.appendChild(card);
+    });
+} else {
+    loading.textContent = data.reply;
+}
+} else if (data.dish_id) {
+    loading.textContent =
+        "Added to cart!\n\n" +
+        data.name +
+        "\nQuantity: " + data.quantity +
+        "\nTotal: Rs. " + data.total;
+} else if (data.message) {
+    loading.textContent =
+        data.message +
+        "\nTotal: Rs. " + data.total;
+} else if (Array.isArray(data.items)) {
+    if (data.items.length === 0) {
+        loading.textContent = "Your cart is empty.";
+    } else {
+        loading.textContent =
+            "Your Cart\n\n" +
+            data.items.map(item =>
+                item.name + " x " + item.quantity +
+                " = Rs. " + item.total
+            ).join("\n") +
+            "\n\nTotal: Rs. " + data.total;
+    }
+} else {
+    loading.textContent = JSON.stringify(data, null, 2);
+}
+
+    } catch (error) {
+        loading.textContent = "Error: " + error.message;
+    } finally {
+        button.disabled = false;
+        input.focus();
+    }
+}
+</script>
+
+</body>
+</html>
